@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+{% block title %}记录列表 - 面试复盘助手{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- 页头 -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">面试记录</h1>
+            <p class="text-gray-500 text-sm mt-1">共 {{ interviews|length }} 条记录</p>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="openModal()" class="btn-primary">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                </svg>
+                新增记录
+            </button>
+            <a href="{{ url_for('api_export') }}" class="btn-secondary">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M12 10v6m0 0l-3-3m3 3l3-3M3 17V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>
+                </svg>
+                导出 Word
+            </a>
+        </div>
+    </div>
+
+    <!-- 搜索与筛选 -->
+    <form method="GET" class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <input type="text" name="search" value="{{ search }}" placeholder="搜索问题、回答、公司..."
+                   class="form-input lg:col-span-2">
+            <select name="category" class="form-input">
+                <option value="">全部分类</option>
+                {% for cat in categories %}
+                    <option value="{{ cat }}" {% if cat == selected_category %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+            </select>
+            <select name="company" class="form-input">
+                <option value="">全部公司</option>
+                {% for comp in companies %}
+                    <option value="{{ comp }}" {% if comp == selected_company %}selected{% endif %}>{{ comp }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+            <div>
+                <label class="form-label text-xs text-gray-500">开始日期</label>
+                <input type="date" name="date_from" value="{{ date_from }}" class="form-input">
+            </div>
+            <div>
+                <label class="form-label text-xs text-gray-500">结束日期</label>
+                <input type="date" name="date_to" value="{{ date_to }}" class="form-input">
+            </div>
+        </div>
+        <div class="mt-3 flex flex-wrap gap-2">
+            <button type="submit" class="btn-primary text-sm py-1.5 px-4">搜索</button>
+            <a href="{{ url_for('index') }}" class="btn-secondary text-sm py-1.5 px-4">重置</a>
+        </div>
+    </form>
+
+    <!-- 记录列表 -->
+    {% if interviews %}
+    <div class="space-y-4">
+        {% for item in interviews %}
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-5 hover:shadow-md transition-shadow" id="card-{{ item.id }}">
+            <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2 mb-2">
+                        {% if item.company %}
+                            <span class="badge badge-blue">{{ item.company }}</span>
+                        {% endif %}
+                        {% if item.position %}
+                            <span class="badge badge-gray">{{ item.position }}</span>
+                        {% endif %}
+                        {% if item.category %}
+                            <span class="badge badge-purple">{{ item.category }}</span>
+                        {% endif %}
+                        {% if item.date %}
+                            <span class="text-xs text-gray-400">{{ item.date }}</span>
+                        {% endif %}
+                    </div>
+                    <h3 class="text-base font-semibold text-gray-900 mb-2">{{ item.question }}</h3>
+                    {% if item.answer %}
+                        {% set answer_lines = item.answer.split('\n')|length %}
+                        <div class="answer-block"
+                             data-expanded="{{ 'true' if answer_lines < 20 else 'false' }}"
+                             data-long="{{ 'true' if answer_lines >= 20 else 'false' }}">
+                            <script type="application/json" class="answer-json-source">{{ item.answer | tojson }}</script>
+                            <div class="markdown-body answer-preview {% if answer_lines < 20 %}answer-expanded{% else %}answer-collapsed{% endif %}"></div>
+                            {% if answer_lines >= 20 %}
+                            <button type="button" class="answer-toggle-btn" onclick="toggleAnswer({{ item.id }})">
+                                展开全文
+                            </button>
+                            {% endif %}
+                        </div>
+                    {% else %}
+                        <p class="text-sm text-gray-400 italic">暂无回答</p>
+                    {% endif %}
+                    {% if item.tags %}
+                        <div class="flex flex-wrap gap-1 mt-2">
+                            {% for tag in item.tags.split(',') %}
+                                {% if tag.strip() %}
+                                    <span class="tag">{{ tag.strip() }}</span>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    {% if item.score is not none %}
+                        <div class="score-badge {% if item.score >= 80 %}score-high{% elif item.score >= 60 %}score-mid{% else %}score-low{% endif %}">
+                            {{ item.score|int }}
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if item.ai_feedback %}
+            <div class="mt-3 p-3 bg-blue-50 rounded-lg border border-blue-100">
+                <p class="text-xs font-medium text-blue-700 mb-1">AI 复盘建议</p>
+                <p class="text-sm text-blue-800">{{ item.ai_feedback }}</p>
+            </div>
+            {% endif %}
+
+            <div class="mt-4 flex flex-wrap gap-2 border-t border-gray-100 pt-3">
+                {% if item.answer %}
+                <button onclick="viewRecord({{ item.id }})" class="btn-action text-gray-600 hover:bg-gray-50">
+                    查看详情
+                </button>
+                {% endif %}
+                <button onclick="editRecord({{ item.id }})" class="btn-action text-primary-600 hover:bg-primary-50">
+                    编辑
+                </button>
+                <button onclick="analyzeRecord({{ item.id }})" class="btn-action text-purple-600 hover:bg-purple-50" id="analyze-btn-{{ item.id }}">
+                    AI 复盘
+                </button>
+                <button onclick="deleteRecord({{ item.id }})" class="btn-action text-red-600 hover:bg-red-50">
+                    删除
+                </button>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-16 bg-white rounded-xl border border-dashed border-gray-300">
+        <svg class="mx-auto w-12 h-12 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+        </svg>
+        <p class="mt-4 text-gray-500">暂无面试记录</p>
+        <button onclick="openModal()" class="mt-4 btn-primary">添加第一条记录</button>
+    </div>
+    {% endif %}
+</div>
+
+<!-- 新增/编辑模态框 -->
+<div id="record-modal" class="modal hidden">
+    <div class="modal-backdrop" onclick="closeModal()"></div>
+    <div class="modal-content">
+        <div class="flex items-center justify-between mb-5">
+            <h2 id="modal-title" class="text-lg font-bold text-gray-900">新增面试记录</h2>
+            <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+        <form id="record-form" class="space-y-4">
+            <input type="hidden" id="record-id">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="form-label">公司</label>
+                    <input type="text" id="field-company" class="form-input" placeholder="如：字节跳动">
+                </div>
+                <div>
+                    <label class="form-label">岗位</label>
+                    <input type="text" id="field-position" class="form-input" placeholder="如：后端工程师">
+                </div>
+                <div>
+                    <label class="form-label">日期</label>
+                    <input type="date" id="field-date" class="form-input">
+                </div>
+                <div>
+                    <label class="form-label">分类</label>
+                    <input type="text" id="field-category" class="form-input" placeholder="如：算法、系统设计">
+                </div>
+            </div>
+            <div>
+                <label class="form-label">面试问题 <span class="text-red-500">*</span></label>
+                <textarea id="field-question" class="form-input" rows="3" placeholder="请输入面试问题" required></textarea>
+            </div>
+            <div>
+                <div class="flex items-center justify-between mb-1">
+                    <label class="form-label mb-0">我的回答</label>
+                    <span class="text-xs text-gray-400">支持 Markdown 代码块与表格</span>
+                </div>
+                <div class="answer-editor-tabs">
+                    <button type="button" class="answer-tab active" data-tab="write" onclick="switchAnswerTab('write')">编辑</button>
+                    <button type="button" class="answer-tab" data-tab="preview" onclick="switchAnswerTab('preview')">预览</button>
+                </div>
+                <div id="answer-write-panel">
+                    <textarea id="field-answer" class="form-input font-mono text-sm" rows="8"
+                              placeholder="支持 Markdown，例如：&#10;&#10;```bash&#10;kubectl get pods&#10;```&#10;&#10;| 列1 | 列2 |&#10;|-----|-----|&#10;| A   | B   |"
+                              oninput="updateAnswerPreview()"></textarea>
+                </div>
+                <div id="answer-preview-panel" class="hidden">
+                    <div id="answer-preview" class="markdown-body answer-preview-box"></div>
+                </div>
+            </div>
+            <div>
+                <label class="form-label">标签（逗号分隔）</label>
+                <input type="text" id="field-tags" class="form-input" placeholder="如：Python, 并发, 数据库">
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" onclick="closeModal()" class="btn-secondary">取消</button>
+                <button type="submit" class="btn-primary">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 查看详情模态框 -->
+<div id="view-modal" class="modal hidden">
+    <div class="modal-backdrop" onclick="closeViewModal()"></div>
+    <div class="modal-content modal-content-lg">
+        <div class="flex items-center justify-between mb-4">
+            <h2 id="view-modal-title" class="text-lg font-bold text-gray-900 pr-4"></h2>
+            <button onclick="closeViewModal()" class="text-gray-400 hover:text-gray-600 shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+        <div id="view-modal-meta" class="flex flex-wrap gap-2 mb-4"></div>
+        <div id="view-modal-answer" class="markdown-body"></div>
+        <div id="view-modal-feedback" class="hidden mt-4 p-3 bg-blue-50 rounded-lg border border-blue-100"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // 设置默认日期为今天
+    document.getElementById('field-date').value = new Date().toISOString().split('T')[0];
+</script>
+{% endblock %}

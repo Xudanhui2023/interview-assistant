@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}数据看板 - 面试复盘助手{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <div>
+        <h1 class="text-2xl font-bold text-gray-900">数据看板</h1>
+        <p class="text-gray-500 text-sm mt-1">面试记录统计与可视化分析</p>
+    </div>
+
+    <!-- 概览卡片 -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="stat-card">
+            <div class="stat-icon bg-blue-100 text-blue-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+            </div>
+            <div>
+                <p class="text-sm text-gray-500">总记录数</p>
+                <p class="text-3xl font-bold text-gray-900">{{ stats.total }}</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon bg-green-100 text-green-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
+                </svg>
+            </div>
+            <div>
+                <p class="text-sm text-gray-500">平均 AI 评分</p>
+                <p class="text-3xl font-bold text-gray-900">{{ stats.avg_score }}<span class="text-lg text-gray-400">/100</span></p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon bg-purple-100 text-purple-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z"/>
+                </svg>
+            </div>
+            <div>
+                <p class="text-sm text-gray-500">标签数量</p>
+                <p class="text-3xl font-bold text-gray-900">{{ stats.tag_counts|length }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- 标签云 -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h2 class="text-base font-semibold text-gray-900 mb-4">标签云</h2>
+            {% if stats.tag_counts %}
+            <div id="tag-cloud" class="flex flex-wrap gap-2 items-center justify-center min-h-[120px]">
+                {% set max_count = stats.tag_counts.values()|max %}
+                {% for tag, count in stats.tag_counts|dictsort(by='value', reverse=true) %}
+                    {% set ratio = count / max_count %}
+                    {% set size = (0.75 + ratio * 0.75)|round(2) %}
+                    <span class="tag-cloud-item cursor-default"
+                          style="font-size: {{ (size * 100)|int }}%; opacity: {{ (0.5 + ratio * 0.5)|round(2) }}"
+                          title="{{ count }} 次">
+                        {{ tag }}
+                    </span>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-gray-400 text-sm text-center py-8">暂无标签数据</p>
+            {% endif %}
+        </div>
+
+        <!-- 分类分布 -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h2 class="text-base font-semibold text-gray-900 mb-4">分类分布</h2>
+            {% if stats.by_category %}
+            <div class="space-y-3">
+                {% set max_cat = stats.by_category[0].count if stats.by_category else 1 %}
+                {% for item in stats.by_category %}
+                <div>
+                    <div class="flex justify-between text-sm mb-1">
+                        <span class="text-gray-700">{{ item.category }}</span>
+                        <span class="text-gray-500">{{ item.count }}</span>
+                    </div>
+                    <div class="w-full bg-gray-100 rounded-full h-2">
+                        <div class="bg-primary-500 h-2 rounded-full transition-all"
+                             style="width: {{ (item.count / max_cat * 100)|int }}%"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-gray-400 text-sm text-center py-8">暂无分类数据</p>
+            {% endif %}
+        </div>
+
+        <!-- 公司统计 -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h2 class="text-base font-semibold text-gray-900 mb-4">公司统计</h2>
+            {% if stats.by_company %}
+            <div class="space-y-2">
+                {% for item in stats.by_company %}
+                <div class="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
+                    <span class="text-sm text-gray-700">{{ item.company }}</span>
+                    <span class="badge badge-blue">{{ item.count }} 条</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-gray-400 text-sm text-center py-8">暂无公司数据</p>
+            {% endif %}
+        </div>
+
+        <!-- 月度趋势 -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <h2 class="text-base font-semibold text-gray-900 mb-4">月度趋势</h2>
+            {% if stats.by_month %}
+            <div class="space-y-3">
+                {% set max_month = stats.by_month[0].count if stats.by_month else 1 %}
+                {% for item in stats.by_month %}
+                <div>
+                    <div class="flex justify-between text-sm mb-1">
+                        <span class="text-gray-700">{{ item.month }}</span>
+                        <span class="text-gray-500">{{ item.count }} 条</span>
+                    </div>
+                    <div class="w-full bg-gray-100 rounded-full h-2">
+                        <div class="bg-green-500 h-2 rounded-full transition-all"
+                             style="width: {{ (item.count / max_month * 100)|int }}%"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-gray-400 text-sm text-center py-8">暂无日期数据</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
